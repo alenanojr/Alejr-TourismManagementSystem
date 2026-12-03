@@ -1,4 +1,5 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Compass, Settings } from 'lucide-react';
 import Navbar, { Logo } from './components/Navbar.jsx';
 import { UIProvider } from './components/overlays.jsx';
@@ -66,6 +67,52 @@ function Footer() {
 }
 
 export default function App() {
+  const { pathname } = useLocation();
+  const lastTrackedPath = useRef(null);
+
+  useEffect(() => {
+    if (
+      !isConfigured ||
+      pathname === '/login' ||
+      pathname === '/register' ||
+      pathname === '/dashboard' ||
+      pathname.startsWith('/bookings') ||
+      pathname.startsWith('/my-feedback') ||
+      pathname.startsWith('/admin')
+    ) {
+      return;
+    }
+    if (lastTrackedPath.current === pathname) return;
+    lastTrackedPath.current = pathname;
+
+    let visitorId;
+    try {
+      visitorId = sessionStorage.getItem('tourism-visitor-session') || '';
+      if (!visitorId) {
+        visitorId = crypto.randomUUID();
+        sessionStorage.setItem('tourism-visitor-session', visitorId);
+      }
+    } catch (error) {
+      console.error('Could not access visitor session storage:', error);
+      return;
+    }
+
+    fetch('https://alejr-portfolio.vercel.app/api/portal/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: pathname, referrer: document.referrer, visitorId }),
+      keepalive: true,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          console.error('Could not record Tourism System page view:', response.status);
+        }
+      })
+      .catch((error) => {
+        console.error('Could not record Tourism System page view:', error);
+      });
+  }, [pathname]);
+
   if (!isConfigured) return <SetupNeeded />;
   return (
     <UIProvider>
